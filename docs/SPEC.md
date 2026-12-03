@@ -37,6 +37,9 @@ Champs :
 - obligatoires : `id`, `name`, `project`, `source.repo` (`owner/repo`), `source.ref`, `license`, `get.exe`, `launch`, `profiles` (au moins 1 ; le PREMIER est le profil recommandé).
 - `get` : soit `releaseAsset` (motif glob du nom d'un asset de release amont : zip, ou l'exe lui-même), soit `build` :
   `{ "command": "cargo build --release --locked", "output": "target\\release\\victory.exe" }`.
+  Avec `releaseAsset`, `source.ref` est le tag de la release amont, ou `"latest"` : le CI prend alors à chaque passage
+  la dernière release amont hors prerelease et brouillon, puis son commit (rien n'est republié si `<id>-<commit7>` existe).
+  `"latest"` est refusé avec `build`. L'index contient la recette telle quelle (`ref: "latest"`) et la build résolue.
   `get.exe` = nom de l'exe à la racine du zip publié.
   Avec `build`, le CI publie la SOURCE au commit exact (pas d'exe) et c'est le launcher qui compile chez le joueur
   (voir §4) ; `command` est lancée par `cmd /c` à la racine de la source.
