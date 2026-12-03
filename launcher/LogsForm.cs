@@ -12,7 +12,7 @@ public class LogsForm : Form
     readonly string logsDir, recipeId;
     readonly ComboBox combo;
     readonly TextBox viewer;
-    readonly Button copyBtn;
+    readonly NeonButton copyBtn;
     readonly System.Windows.Forms.Timer copyTimer = new() { Interval = 2000 };
 
     public LogsForm(string root, string recipeId)
@@ -38,8 +38,8 @@ public class LogsForm : Form
 
         var bottom = new Panel { Dock = DockStyle.Bottom, Height = 52, BackColor = PanelBg, Padding = new(10, 10, 10, 10) };
         copyBtn = FlatButton("Copier", Pink);
-        var refreshBtn = FlatButton("Actualiser", Cyan);
-        var openBtn = FlatButton("Ouvrir le dossier", Cyan);
+        var refreshBtn = FlatButton("⟳  Actualiser", Theme.Cyan, ButtonKind.Outline);
+        var openBtn = FlatButton("📁  Ouvrir le dossier", Theme.Cyan, ButtonKind.Outline);
         copyBtn.Width = 110; refreshBtn.Width = 110; openBtn.Width = 150;
         copyBtn.Dock = DockStyle.Left; refreshBtn.Dock = DockStyle.Left; openBtn.Dock = DockStyle.Left;
         bottom.Controls.Add(openBtn);
@@ -79,18 +79,8 @@ public class LogsForm : Form
         Shown += (_, _) => RefreshList(keepSelection: false);
     }
 
-    static Button FlatButton(string text, Color color)
-    {
-        var b = new Button
-        {
-            Text = text, FlatStyle = FlatStyle.Flat, BackColor = color, ForeColor = Color.White,
-            Cursor = Cursors.Hand, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), Height = 32,
-        };
-        b.FlatAppearance.BorderSize = 0;
-        b.FlatAppearance.MouseOverBackColor = ControlPaint.Light(color, 0.25f);
-        b.FlatAppearance.MouseDownBackColor = ControlPaint.Dark(color, 0.1f);
-        return b;
-    }
+    static NeonButton FlatButton(string text, Color color, ButtonKind kind = ButtonKind.Solid) =>
+        new(text, color, kind) { Height = 32, Font = new Font("Segoe UI Semibold", 9.5f) };
 
     void RefreshList(bool keepSelection)
     {
