@@ -3,9 +3,9 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Launcher", "launcher\Launcher.csproj", "{DEBA13E1-9526-4D8A-AF57-3BEBBD18D04B}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Launcher", "src\Launcher\Launcher.csproj", "{DEBA13E1-9526-4D8A-AF57-3BEBBD18D04B}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Launcher.Tests", "launcher.tests\Launcher.Tests.csproj", "{BB1657D6-16BB-4915-B2BC-568D0C021DF2}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Launcher.Tests", "tests\Launcher.Tests\Launcher.Tests.csproj", "{BB1657D6-16BB-4915-B2BC-568D0C021DF2}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
