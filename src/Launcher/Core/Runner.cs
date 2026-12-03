@@ -77,15 +77,28 @@ public static class Runner
     }
 
     /// <summary>Lance la build installée ; renvoie le chemin du log et une tâche finie quand le jeu se ferme.</summary>
-    public static (string Log, Task Exited) Play(Entry e, string root, string gameDir, string? profile, IEnumerable<string> allEnvKeys, IEnumerable<string> gpuNames)
+    public static (string Log, Task Exited) Play(Entry e, string root, string gameDir, string? profile, IEnumerable<string> allEnvKeys, IEnumerable<string> gpuNames,
+        GraphicsOptions? graphics = null)
     {
         var (r, b) = (e.Recipe, e.Build);
         var dir = Installer.BuildDir(root, e);
-        var cmd = Commands.Expand(r.Launch, Path.Combine(dir, r.Get.Exe), gameDir, Environment.ProcessorCount, dir);
         var env = Commands.Env(r, profile, gpuNames);
+        var cmd = Commands.Expand(r.Launch, Path.Combine(dir, r.Get.Exe), gameDir, Environment.ProcessorCount, dir);
+        if (graphics != null && IsLeonida(r)) cmd = LeonidaCommand(root, r.Id, gameDir, graphics, env);
+        else if (graphics != null && r.Source.Repo.Equals("tyr0nsur/Darner", StringComparison.OrdinalIgnoreCase))
+        {
+            cmd = cmd.Replace("--console series-s", "--console " + graphics.Console, StringComparison.OrdinalIgnoreCase);
+            env["DARNER_MENU_DLSS"] = graphics.FrameGeneration > 0 && graphics.Dlss == "off" ? "quality" : graphics.Dlss switch { "ultra" => "ultraperformance", var mode => mode };
+            env["DARNER_MENU_FRAMEGEN"] = graphics.FrameGeneration.ToString();
+            env["DARNER_MENU_CONSOLE"] = graphics.Console;
+        }
+        else if (graphics != null && r.Launch.Contains("--console series-s", StringComparison.OrdinalIgnoreCase))
+            cmd = cmd.Replace("--console series-s", "--console " + graphics.Console, StringComparison.OrdinalIgnoreCase);
         var path = NewLogPath(root, r.Id);
         var log = new StreamWriter(path) { AutoFlush = true };
         log.WriteLine($"Recette : {r.Id}\nCommit : {b.Commit}\nCommande : {cmd}\nProfil : {profile ?? r.Profiles.Keys.First()}");
+        if (graphics != null)
+            log.WriteLine($"Graphismes : Series {(graphics.Console == "series-s" ? "S" : "X")}, DLSS {graphics.Dlss}, Frame Generation {(graphics.FrameGeneration == 0 ? "désactivée" : graphics.FrameGeneration + "x")}");
         log.WriteLine("Variables : " + string.Join(" ", env.Select(kv => $"{kv.Key}={kv.Value}")) + "\n");
         try
         {
@@ -104,4 +117,26 @@ public static class Runner
         }
         catch { log.Dispose(); throw; }
     }
+
+    public static bool IsLeonida(Recipe recipe) => recipe.Source.Repo.Equals("ProjectLeonida/mandy", StringComparison.OrdinalIgnoreCase);
+
+    static string LeonidaCommand(string root, string id, string gameDir, GraphicsOptions options, Dictionary<string, string> env)
+    {
+        var script = Path.Combine(Installer.SourceDir(root, id), "scripts", "play-d3d12.ps1");
+        if (!File.Exists(script)) throw new FileNotFoundException("Le script de lancement de cette build est introuvable.", script);
+
+        var dlss = options.FrameGeneration > 0 && options.Dlss == "off" ? "quality" : options.Dlss;
+        if (dlss == "off") env.Remove("LEONIDA_UPSCALE");
+        else env["LEONIDA_UPSCALE"] = "dlss";
+
+        var args = new List<string> { "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", Quote(script), "-Game", Quote(gameDir) };
+        if (options.Console == "series-s") args.Add("-SeriesS");
+        if (dlss == "off") args.Add("-NoDlss");
+        else args.AddRange(["-Dlss", dlss]);
+        if (options.FrameGeneration is >= 2 and <= 6) args.AddRange(["-FrameGen", options.FrameGeneration.ToString()]);
+        else args.Add("-NoFrameGen");
+        return "powershell.exe " + string.Join(" ", args);
+    }
+
+    static string Quote(string value) => "\"" + value + "\"";
 }

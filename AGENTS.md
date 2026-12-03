@@ -26,6 +26,7 @@ l'exe du dépôt doit toujours contenir les dernières modifications. Si les tes
 | `UI/Theme.cs` | Palette « Miami » + contrôles dessinés (`NeonButton`, `CardPanel`, `SearchBox`). **Garder ces couleurs.** |
 | `UI/MainForm.cs` | Fenêtre principale : en-tête, filtres, cartes des builds. |
 | `UI/LogsForm.cs` | Visionneuse des logs d'une build. |
+| `UI/GraphicsSettingsForm.cs` | « Réglages graphiques… » : Series X/S, DLSS, Frame Generation (appliqués par `Runner.Play` pour Mandy et Darner). |
 | `UI/DiskForm.cs` | Fenêtre « Espace disque » : sources, caches des recettes, logs, restes de builds. |
 
 Tests xUnit : `tests/Launcher.Tests/` (`dotnet test tests/Launcher.Tests`). `catalog/` est un sous-module (dépôt `Cosatal/launcher-catalog`), ne pas le modifier ici.

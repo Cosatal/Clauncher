@@ -32,7 +32,7 @@ public static class Shortcut
         try
         {
             var gpus = Gpu.Names();
-            var (_, exited) = Runner.Play(e, Config.Root, cfg.GameDir, cfg.Profile(e.Recipe), Commands.AllEnvKeys(entries.Select(x => x.Recipe)), gpus);
+            var (_, exited) = Runner.Play(e, Config.Root, cfg.GameDir, cfg.Profile(e.Recipe), Commands.AllEnvKeys(entries.Select(x => x.Recipe)), gpus, cfg.Graphics.GetValueOrDefault(e.Recipe.Id));
             exited.Wait();
         }
         catch (Exception ex) { MessageBox.Show(ex.Message, "Clauncher", MessageBoxButtons.OK, MessageBoxIcon.Error); }

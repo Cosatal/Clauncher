@@ -104,7 +104,7 @@ public class MainForm : Form
         {
             try
             {
-                var (log, exited) = Runner.Play(e, Config.Root, cfg.GameDir!, cfg.Profile(r), Commands.AllEnvKeys(entries.Select(x => x.Recipe)), gpus);
+                var (log, exited) = Runner.Play(e, Config.Root, cfg.GameDir!, cfg.Profile(r), Commands.AllEnvKeys(entries.Select(x => x.Recipe)), gpus, GraphicsFor(r));
                 status.Text = "Lancé. Log : " + Path.GetFileName(log);
                 _ = exited.ContinueWith(_ => { if (!IsDisposed) BeginInvoke(() => { status.Text = "Partie terminée."; ShowFps(r.Id); }); }, TaskScheduler.Default);
             }
@@ -373,6 +373,13 @@ public class MainForm : Form
             UpdateButton();
             RefreshCards();
         });
+        menu.Items.Add("Réglages graphiques…", null, (_, _) =>
+        {
+            using var dialog = new GraphicsSettingsForm(GraphicsFor(r), GraphicsForBuild(r));
+            if (dialog.ShowDialog(this) != DialogResult.OK) return;
+            cfg.Graphics[r.Id] = dialog.Options;
+            cfg.Save();
+        });
         var shortcut = new ToolStripMenuItem("Créer un raccourci sur le bureau", null, (_, _) =>
         {
             try { status.Text = "Raccourci créé : " + Path.GetFileName(Shortcut.Create(Environment.ProcessPath!, r)); }
@@ -382,5 +389,25 @@ public class MainForm : Form
         menu.Opening += (_, _) => shortcut.Enabled = Installer.GetState(Config.Root, e) != State.NonInstalle;
         more.Click += (_, _) => menu.Show(more, new Point(0, more.Height));
         return card;
+    }
+
+    GraphicsOptions GraphicsFor(Recipe r)
+    {
+        if (cfg.Graphics.TryGetValue(r.Id, out var saved)) return saved;
+        var env = Commands.Env(r, cfg.Profile(r), gpus);
+        return new GraphicsOptions
+        {
+            Console = r.Launch.Contains("--console series-s", StringComparison.OrdinalIgnoreCase) ? "series-s" : "series-x",
+            Dlss = env.GetValueOrDefault("LEONIDA_UPSCALE") == "dlss" ? "quality" : "off",
+        };
+    }
+
+    static GraphicsCapabilities GraphicsForBuild(Recipe r)
+    {
+        if (Runner.IsLeonida(r) || r.Source.Repo.Equals("tyr0nsur/Darner", StringComparison.OrdinalIgnoreCase))
+            return new(true, true, true, "La génération d’images nécessite une carte compatible ; DLSS Quality est activé si nécessaire.");
+        if (r.Launch.Contains("--console series-s", StringComparison.OrdinalIgnoreCase))
+            return new(true, false, false, "Cette build règle le DLSS et la génération d’images depuis son menu en jeu (F1).");
+        return new(false, false, false, "Cette build gère ses options graphiques dans son propre lanceur ou menu en jeu.");
     }
 }
