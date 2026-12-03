@@ -2,7 +2,7 @@
 
 Deux parties :
 - `catalog/` = contenu du dépôt GitHub `Cosatal/launcher-catalog` (recettes + CI qui publie les builds).
-- `launcher/` = Launcher.exe (C# .NET 8 WinForms, un seul exe portable). Tests dans `launcher.tests/`.
+- `src/Launcher/` = Launcher.exe (C# .NET 8 WinForms, un seul exe portable, reconstruit dans `dist/` par `build.cmd`). Tests dans `tests/Launcher.Tests/`.
 
 Le dépôt catalogue est la SEULE source de téléchargement du launcher. Jamais de fichiers du jeu
 (America.exe, données, cache de shaders) dans le dépôt, le CI ou les releases.
