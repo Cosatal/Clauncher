@@ -66,8 +66,7 @@ public class DiskForm : Form
         };
         view.Columns.Add("Élément", 330); view.Columns.Add("Taille", 80); view.Columns.Add("Si supprimé", 320);
         var bottom = new Panel { Dock = DockStyle.Bottom, Height = 52, BackColor = PanelBg, Padding = new(10) };
-        var delete = new Button { Text = "Supprimer la sélection", Dock = DockStyle.Left, Width = 190, FlatStyle = FlatStyle.Flat, BackColor = Pink, ForeColor = Color.White };
-        delete.FlatAppearance.BorderSize = 0;
+        var delete = new NeonButton("🗑  Supprimer la sélection", Pink) { Dock = DockStyle.Left, Width = 210, Height = 32, Font = new Font("Segoe UI Semibold", 9.5f) };
         var total = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleRight, ForeColor = Text1 };
         bottom.Controls.Add(total); bottom.Controls.Add(delete);
         Controls.Add(view); Controls.Add(bottom);
