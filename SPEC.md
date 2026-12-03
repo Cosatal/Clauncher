@@ -41,6 +41,7 @@ Champs :
   Avec `build`, le CI publie la SOURCE au commit exact (pas d'exe) et c'est le launcher qui compile chez le joueur
   (voir §4) ; `command` est lancée par `cmd /c` à la racine de la source.
 - optionnels : `description`, `prepare` (liste, défaut []), `variants` (défaut []), `display` (`fps` nombre, défaut 0), `gpu` (motifs de carte visée, ex. `["AMD", "Radeon"]` : badge « Compatible / Pas prévue pour ta carte » ; absent = toutes cartes).
+  `caches` (dossiers que l'émulateur remplit, ex. `["%LOCALAPPDATA%\\leonida\\cache"]` : la fenêtre « Espace disque » du launcher propose de les vider ; uniquement `%LOCALAPPDATA%\<dossier>\<sous-dossier>`, jamais `Clauncher`, `Microsoft`, `Temp`, `Packages`).
 - `license` : identifiant SPDX. Le CI refuse si la licence n'est pas dans la liste autorisée
   (MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, MPL-2.0, GPL-2.0, GPL-3.0, LGPL-2.1, LGPL-3.0, AGPL-3.0, Zlib, Unlicense ;
   suffixes `-only`/`-or-later` acceptés) ou si la source ne contient aucun fichier `LICENSE*`/`COPYING*`.
@@ -103,9 +104,13 @@ Une recette pas encore construite n'apparaît pas. Si une compilation échoue, l
 - `index-cache.json` (+ date de dernière lecture : relire au plus une fois par heure, sinon cache ; cache si réseau KO)
 - `builds\<id>-<commit7>\` (build installée ; `.prepared` écrit quand la préparation a réussi)
 - `sources\<id>\` (recette `build` : source compilée ici ; `target\` gardé entre deux mises à jour)
-- `logs\<id>-<yyyyMMdd-HHmmss>.txt`
+- `logs\<id>-<yyyyMMdd-HHmmss>.txt` (log d'une partie : première ligne `Recette : <id>` ; toutes les 5 s le launcher y ajoute `[Clauncher] fps <n>`,
+  lu dans le titre de la fenêtre du jeu ; la carte affiche la médiane de la dernière partie)
 
 Recette `build`, à la première installation : le launcher installe s'il manque les Build Tools Visual Studio
 (charge de travail C++, demande l'accord administrateur) et Rust (rustup, profil minimal), depuis leurs sites officiels.
 Puis il lance `get.build.command`, copie `get.build.output` sous le nom `get.exe` dans `builds\<id>-<commit7>\`
 avec les licences et `SOURCE.txt`, et enchaîne sur `prepare`.
+
+`Launcher.exe --play <id>` (raccourci bureau créé par le menu « … ») lance la build installée sans fenêtre et attend la fin du
+jeu ; si elle n'est pas installée, est à mettre à jour ou si son commit n'a pas encore été accepté, la fenêtre s'ouvre.

@@ -28,6 +28,9 @@ static class Program
             catch { }   // hors ligne, 404, json ou sha invalide : on lance la version actuelle
         }
         var cfg = Config.Load();
+        // --play <id> : raccourci bureau ; sinon (pas installée, à mettre à jour…) la fenêtre s'ouvre.
+        var play = Array.IndexOf(args, "--play");
+        if (play >= 0 && play + 1 < args.Length && Shortcut.Play(cfg, args[play + 1])) return;
         // --index <fichier> : index local, pour tester sans GitHub.
         var i = Array.IndexOf(args, "--index");
         Application.Run(new MainForm(cfg, i >= 0 && i + 1 < args.Length ? args[i + 1] : null));

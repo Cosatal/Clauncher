@@ -105,8 +105,9 @@ public class MainForm : Form
         {
             try
             {
-                var log = Runner.Play(e, Config.Root, cfg.GameDir!, Profile(r), Commands.AllEnvKeys(entries.Select(x => x.Recipe)), gpus);
+                var (log, exited) = Runner.Play(e, Config.Root, cfg.GameDir!, cfg.Profile(r), Commands.AllEnvKeys(entries.Select(x => x.Recipe)), gpus);
                 status.Text = "Lancé. Log : " + Path.GetFileName(log);
+                _ = exited.ContinueWith(_ => { if (!IsDisposed) BeginInvoke(() => { status.Text = "Partie terminée."; ShowFps(r.Id); }); }, TaskScheduler.Default);
             }
             catch (Exception ex) { status.Text = "Erreur : " + ex.Message; MessageBox.Show(this, ex.Message, "Erreur", MessageBoxButtons.OK, MessageBoxIcon.Error); }
             return;
@@ -121,7 +122,7 @@ public class MainForm : Form
         try
         {
             await Installer.Install(http, e, Config.Root, cfg.GameDir!, progress, cts.Token,
-                Commands.AllEnvKeys(entries.Select(x => x.Recipe)), Commands.Env(r, Profile(r), gpus));
+                Commands.AllEnvKeys(entries.Select(x => x.Recipe)), Commands.Env(r, cfg.Profile(r), gpus));
             status.Text = "Installé.";
         }
         catch (OperationCanceledException) { status.Text = "Installation annulée."; }
@@ -145,6 +146,17 @@ public class MainForm : Form
         }
     }
 
+    readonly Dictionary<string, Label> fpsLabels = [];
+
+    /// <summary>Fps annoncés par la recette, puis ceux de la dernière partie sur ce PC (relevés dans le titre de la fenêtre).</summary>
+    void ShowFps(string id)
+    {
+        if (!fpsLabels.TryGetValue(id, out var label) || label.Tag is not Recipe r) return;
+        var announced = r.Display?.Fps > 0 ? $"{r.Display.Fps} FPS" + (r.Display.TestedGpu != null ? $" annoncés sur {r.Display.TestedGpu}" : "") : "FPS non communiqués";
+        var last = Runner.LastFps(Config.Root, id);
+        label.Text = announced + (last is { } f ? $"  ·  dernière partie chez toi : {f:0} fps" : "");
+    }
+
     static string FormatSize(long bytes) => bytes >= 1024L * 1024 * 1024
         ? (bytes / (1024d * 1024 * 1024)).ToString("0.0") + " Go"
         : (bytes / (1024d * 1024)).ToString("0") + " Mo";
@@ -160,7 +172,13 @@ public class MainForm : Form
         tips.SetToolTip(choose, cfg.GameDir ?? "Dossier du jeu");
         choose.Click += (_, _) => { var prior = cfg.GameDir; cfg.GameDir = null; if (!AskGameDir()) cfg.GameDir = prior; tips.SetToolTip(choose, cfg.GameDir ?? "Dossier du jeu"); };
         h.Controls.Add(choose);
-        h.Resize += (_, _) => choose.Location = new Point(h.Width - choose.Width - 14, 12);
+        var disk = NeonButton("Espace disque…", Color.FromArgb(70, 50, 115));
+        disk.Font = choose.Font;
+        disk.Size = choose.Size;
+        disk.Anchor = choose.Anchor;
+        disk.Click += (_, _) => { using var f = new DiskForm(Config.Root, entries.Select(x => x.Recipe), FormatSize); f.ShowDialog(this); RefreshCards(); };
+        h.Controls.Add(disk);
+        h.Resize += (_, _) => { choose.Location = new Point(h.Width - choose.Width - 14, 12); disk.Location = new Point(choose.Left, 46); };
         h.Paint += (_, pe) =>
         {
             var g = pe.Graphics;
@@ -248,8 +266,6 @@ public class MainForm : Form
         if (errors.Count > 0) MessageBox.Show(this, string.Join("\n", errors), "Catalogue", MessageBoxButtons.OK, MessageBoxIcon.Warning);
     }
 
-    string Profile(Recipe r) => cfg.Profiles.TryGetValue(r.Id, out var p) && r.Profiles.ContainsKey(p) ? p : r.Profiles.Keys.First();
-
     Control Card(Entry e)
     {
         var (r, b) = (e.Recipe, e.Build);
@@ -263,9 +279,10 @@ public class MainForm : Form
         };
         var fps = new Label
         {
-            Location = new(22, 60), AutoSize = true, ForeColor = Cyan, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-            Text = r.Display?.Fps > 0 ? $"{r.Display.Fps} FPS" + (r.Display.TestedGpu != null ? $"  ·  testé sur {r.Display.TestedGpu}" : "") : "FPS non communiqués",
+            Location = new(22, 60), AutoSize = true, ForeColor = Cyan, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), Tag = r,
         };
+        fpsLabels[r.Id] = fps;
+        ShowFps(r.Id);
         var desc = new Label { Location = new(22, 82), Size = new(card.Width - 190, 36), AutoEllipsis = true, ForeColor = Text1, Text = r.Description };
         var compat = Gpu.Compatible(r, gpus);
         var badge = new Label { Text = compat == true ? "✔ Compatible avec ta carte" : compat == false ? "⚠ Pas prévue pour ta carte" : "", Location = new(22, 122), AutoSize = true, ForeColor = compat == true ? Cyan : Orange, Font = new Font("Segoe UI", 8.5f, FontStyle.Bold) };
@@ -277,8 +294,16 @@ public class MainForm : Form
         var bar = new NeonBar { Location = new(22, 144), Size = new(card.Width - 44, 5), Visible = false };
         var status = new Label { Location = new(22, 150), Size = new(card.Width - 44, 18), AutoEllipsis = true, ForeColor = Muted, Font = new Font("Segoe UI", 8.5f) };
         card.Controls.AddRange([stripe, title, meta, fps, desc, badge, main, more, bar, status]);
+        // Réglages : un profil de la recette (le premier est le recommandé), gardé dans config.json.
+        var profile = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Size = new(172, 26), FlatStyle = FlatStyle.Flat, BackColor = Night, ForeColor = Text1, Visible = r.Profiles.Count > 1 };
+        profile.Items.AddRange([.. r.Profiles.Keys]);
+        profile.SelectedItem = cfg.Profile(r);
+        profile.SelectedIndexChanged += (_, _) => { cfg.Profiles[r.Id] = (string)profile.SelectedItem!; cfg.Save(); };
+        tips.SetToolTip(profile, "Réglages utilisés au prochain « Jouer »");
+        card.Controls.Add(profile);
         void PlaceControls()
         {
+            profile.Location = new(card.Width - 196, 64);
             main.Location = new(card.Width - 196, 14);
             more.Location = new(card.Width - 58, 14);
             desc.Width = card.Width - 220;
@@ -330,14 +355,13 @@ public class MainForm : Form
             UpdateButton();
             RefreshCards();
         });
-        var advanced = new ToolStripMenuItem("Réglages avancés");
-        foreach (var name in r.Profiles.Keys)
-            advanced.DropDownItems.Add(new ToolStripMenuItem("Profil : " + name, null, (_, _) => { cfg.Profiles[r.Id] = name; cfg.Save(); }) { Tag = name });
-        advanced.DropDownOpening += (_, _) =>
+        var shortcut = new ToolStripMenuItem("Créer un raccourci sur le bureau", null, (_, _) =>
         {
-            foreach (ToolStripMenuItem item in advanced.DropDownItems) item.Checked = (string)item.Tag! == Profile(r);
-        };
-        menu.Items.Add(advanced);
+            try { status.Text = "Raccourci créé : " + Path.GetFileName(Shortcut.Create(Environment.ProcessPath!, r)); }
+            catch (Exception ex) { MessageBox.Show(this, ex.Message, "Erreur", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+        });
+        menu.Items.Add(shortcut);
+        menu.Opening += (_, _) => shortcut.Enabled = Installer.GetState(Config.Root, e) != State.NonInstalle;
         more.Click += (_, _) => menu.Show(more, new Point(0, more.Height));
         return card;
     }

@@ -8,7 +8,7 @@ public record GetInfo(string? ReleaseAsset, JsonElement? Build, string Exe);
 public record Variant(List<string> Gpu, Dictionary<string, string> Env);
 public record Display(string? TestedGpu, double Fps, List<string>? Screenshots);
 public record Recipe(string Id, string Name, string Project, string? Description, Source Source, string License, GetInfo Get,
-    List<string> Prepare, string Launch, Dictionary<string, Dictionary<string, string>> Profiles, List<Variant> Variants, Display? Display, List<string>? Gpu = null);
+    List<string> Prepare, string Launch, Dictionary<string, Dictionary<string, string>> Profiles, List<Variant> Variants, Display? Display, List<string>? Gpu = null, List<string>? Caches = null);
 public record BuildInfo(string Tag, string Url, string Sha256, string Commit, DateTimeOffset Date, long Size);
 public record Entry(Recipe Recipe, BuildInfo Build);
 public record IndexFile(int Version, string? Generated, List<JsonElement>? Builds);

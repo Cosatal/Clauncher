@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace Clauncher;
 
@@ -38,8 +40,44 @@ public static class Runner
         return p;
     }
 
-    /// <summary>Lance la build installée ; renvoie le chemin du log.</summary>
-    public static string Play(Entry e, string root, string gameDir, string? profile, IEnumerable<string> allEnvKeys, IEnumerable<string> gpuNames)
+    const string FpsTag = "[Clauncher] fps ";
+
+    /// <summary>Les émulateurs affichent leurs fps dans le titre de la fenêtre (« Leonida 15 fps … ») : relevé toutes les 5 s.</summary>
+    static readonly Regex TitleFps = new(@"(\d+(?:\.\d+)?)\s*fps", RegexOptions.IgnoreCase);
+
+    public static double? FpsInTitle(string title)
+    {
+        var m = TitleFps.Match(title);
+        return m.Success ? double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) : null;
+    }
+
+    /// <summary>Médiane des fps relevés pendant la dernière partie de cette recette (null si aucune).</summary>
+    public static double? LastFps(string root, string id)
+    {
+        var dir = Path.Combine(root, "logs");
+        if (!Directory.Exists(dir)) return null;
+        foreach (var file in Directory.GetFiles(dir, id + "-*.txt").Where(f => Regex.IsMatch(Path.GetFileName(f), $@"^{Regex.Escape(id)}-\d{{8}}-\d{{6}}\.txt\z")).OrderDescending())
+        {
+            List<double> v;
+            try
+            {
+                using var s = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite); // le jeu peut encore l'écrire
+                using var reader = new StreamReader(s);
+                var lines = new List<string>();
+                for (string? l; (l = reader.ReadLine()) != null;) lines.Add(l);
+                if (lines.Count == 0 || !lines[0].StartsWith("Recette :")) continue; // log d'installation
+                v = lines.Where(l => l.StartsWith(FpsTag))
+                    .Select(l => double.TryParse(l[FpsTag.Length..], NumberStyles.Float, CultureInfo.InvariantCulture, out var x) ? x : -1)
+                    .Where(x => x >= 0).Order().ToList();
+            }
+            catch (IOException) { continue; }
+            return v.Count == 0 ? null : v[v.Count / 2];
+        }
+        return null;
+    }
+
+    /// <summary>Lance la build installée ; renvoie le chemin du log et une tâche finie quand le jeu se ferme.</summary>
+    public static (string Log, Task Exited) Play(Entry e, string root, string gameDir, string? profile, IEnumerable<string> allEnvKeys, IEnumerable<string> gpuNames)
     {
         var (r, b) = (e.Recipe, e.Build);
         var dir = Installer.BuildDir(root, e);
@@ -52,9 +90,18 @@ public static class Runner
         try
         {
             var p = Start(cmd, dir, log, null, allEnvKeys, env);
-            _ = Task.Run(() => { p.WaitForExit(); p.Dispose(); log.Dispose(); });
+            var exited = Task.Run(() =>
+            {
+                while (!p.WaitForExit(5000))
+                {
+                    try { p.Refresh(); if (FpsInTitle(p.MainWindowTitle) is { } fps) lock (log) log.WriteLine(FpsTag + fps.ToString(CultureInfo.InvariantCulture)); }
+                    catch (InvalidOperationException) { }
+                }
+                p.WaitForExit(); // vide stdout/stderr
+                p.Dispose(); log.Dispose();
+            });
+            return (path, exited);
         }
         catch { log.Dispose(); throw; }
-        return path;
     }
 }
