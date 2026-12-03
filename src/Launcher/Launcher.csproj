@@ -8,7 +8,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Launcher</AssemblyName>
     <RootNamespace>Clauncher</RootNamespace>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
   </PropertyGroup>
 
   <!-- Uniquement pour 'dotnet publish' : un seul Launcher.exe portable (sinon le projet de tests ne pourrait pas le référencer). -->

@@ -8,6 +8,9 @@ public class Config
     public Dictionary<string, string> Profiles { get; set; } = [];
     public Dictionary<string, string> Approved { get; set; } = [];
 
+    /// <summary>Profil choisi pour cette recette, ou le premier (recommandé) s'il n'existe plus.</summary>
+    public string Profile(Recipe r) => Profiles.TryGetValue(r.Id, out var p) && r.Profiles.ContainsKey(p) ? p : r.Profiles.Keys.First();
+
     public static string Root { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Clauncher");
     static string FilePath => Path.Combine(Root, "config.json");
 
