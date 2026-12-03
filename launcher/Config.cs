@@ -7,6 +7,7 @@ public class Config
     public string? GameDir { get; set; }
     public Dictionary<string, string> Profiles { get; set; } = [];
     public Dictionary<string, string> Approved { get; set; } = [];
+    public Dictionary<string, GraphicsOptions> Graphics { get; set; } = [];
 
     public static string Root { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Clauncher");
     static string FilePath => Path.Combine(Root, "config.json");
@@ -22,4 +23,11 @@ public class Config
         Directory.CreateDirectory(Root);
         File.WriteAllText(FilePath, JsonSerializer.Serialize(this, Catalog.Json));
     }
+}
+
+public class GraphicsOptions
+{
+    public string Console { get; set; } = "series-x";
+    public string Dlss { get; set; } = "off";
+    public int FrameGeneration { get; set; }
 }

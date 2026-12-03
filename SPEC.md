@@ -99,7 +99,7 @@ Une recette pas encore construite n'apparaît pas. Si une compilation échoue, l
 ## 4. Launcher — dossiers
 
 `%LOCALAPPDATA%\Clauncher\` :
-- `config.json` : `{ "gameDir": "D:\\Jeux\\America", "profiles": { "<id>": "<profil>" }, "approved": { "<id>": "<commit>" } }`
+- `config.json` : `{ "gameDir": "D:\\Jeux\\America", "profiles": { "<id>": "<profil>" }, "approved": { "<id>": "<commit>" }, "graphics": { "<id>": { "console": "series-s", "dlss": "quality", "frameGeneration": 2 } } }`
 - `index-cache.json` (+ date de dernière lecture : relire au plus une fois par heure, sinon cache ; cache si réseau KO)
 - `builds\<id>-<commit7>\` (build installée ; `.prepared` écrit quand la préparation a réussi)
 - `sources\<id>\` (recette `build` : source compilée ici ; `target\` gardé entre deux mises à jour)

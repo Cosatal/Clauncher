@@ -105,7 +105,8 @@ public class MainForm : Form
         {
             try
             {
-                var log = Runner.Play(e, Config.Root, cfg.GameDir!, Profile(r), Commands.AllEnvKeys(entries.Select(x => x.Recipe)), gpus);
+                var graphics = Runner.IsLeonida(r) ? GraphicsFor(r) : null;
+                var log = Runner.Play(e, Config.Root, cfg.GameDir!, Profile(r), Commands.AllEnvKeys(entries.Select(x => x.Recipe)), gpus, graphics);
                 status.Text = "Lancé. Log : " + Path.GetFileName(log);
             }
             catch (Exception ex) { status.Text = "Erreur : " + ex.Message; MessageBox.Show(this, ex.Message, "Erreur", MessageBoxButtons.OK, MessageBoxIcon.Error); }
@@ -331,6 +332,19 @@ public class MainForm : Form
             RefreshCards();
         });
         var advanced = new ToolStripMenuItem("Réglages avancés");
+        if (Runner.IsLeonida(r))
+        {
+            var graphics = new ToolStripMenuItem("Réglages graphiques…");
+            graphics.Click += (_, _) =>
+            {
+                using var dialog = new GraphicsSettingsForm(GraphicsFor(r), SupportsDlss(r));
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                cfg.Graphics[r.Id] = dialog.Options;
+                cfg.Save();
+            };
+            advanced.DropDownItems.Add(graphics);
+            advanced.DropDownItems.Add(new ToolStripSeparator());
+        }
         foreach (var name in r.Profiles.Keys)
             advanced.DropDownItems.Add(new ToolStripMenuItem("Profil : " + name, null, (_, _) => { cfg.Profiles[r.Id] = name; cfg.Save(); }) { Tag = name });
         advanced.DropDownOpening += (_, _) =>
@@ -341,4 +355,17 @@ public class MainForm : Form
         more.Click += (_, _) => menu.Show(more, new Point(0, more.Height));
         return card;
     }
+
+    GraphicsOptions GraphicsFor(Recipe r)
+    {
+        if (cfg.Graphics.TryGetValue(r.Id, out var saved)) return saved;
+        var env = Commands.Env(r, Profile(r), gpus);
+        return new GraphicsOptions
+        {
+            Console = r.Launch.Contains("--console series-s", StringComparison.OrdinalIgnoreCase) ? "series-s" : "series-x",
+            Dlss = env.GetValueOrDefault("LEONIDA_UPSCALE") == "dlss" ? "quality" : "off",
+        };
+    }
+
+    static bool SupportsDlss(Recipe r) => r.Profiles.Values.Any(profile => profile.ContainsKey("LEONIDA_UPSCALE"));
 }
