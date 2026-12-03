@@ -105,7 +105,7 @@ public class MainForm : Form
         {
             try
             {
-                var graphics = Runner.IsLeonida(r) ? GraphicsFor(r) : null;
+                var graphics = GraphicsFor(r);
                 var log = Runner.Play(e, Config.Root, cfg.GameDir!, Profile(r), Commands.AllEnvKeys(entries.Select(x => x.Recipe)), gpus, graphics);
                 status.Text = "Lancé. Log : " + Path.GetFileName(log);
             }
@@ -332,12 +332,11 @@ public class MainForm : Form
             RefreshCards();
         });
         var advanced = new ToolStripMenuItem("Réglages avancés");
-        if (Runner.IsLeonida(r))
         {
             var graphics = new ToolStripMenuItem("Réglages graphiques…");
             graphics.Click += (_, _) =>
             {
-                using var dialog = new GraphicsSettingsForm(GraphicsFor(r), SupportsDlss(r));
+                using var dialog = new GraphicsSettingsForm(GraphicsFor(r), GraphicsForBuild(r));
                 if (dialog.ShowDialog(this) != DialogResult.OK) return;
                 cfg.Graphics[r.Id] = dialog.Options;
                 cfg.Save();
@@ -349,7 +348,8 @@ public class MainForm : Form
             advanced.DropDownItems.Add(new ToolStripMenuItem("Profil : " + name, null, (_, _) => { cfg.Profiles[r.Id] = name; cfg.Save(); }) { Tag = name });
         advanced.DropDownOpening += (_, _) =>
         {
-            foreach (ToolStripMenuItem item in advanced.DropDownItems) item.Checked = (string)item.Tag! == Profile(r);
+            foreach (ToolStripMenuItem item in advanced.DropDownItems.OfType<ToolStripMenuItem>())
+                item.Checked = item.Tag is string name && name == Profile(r);
         };
         menu.Items.Add(advanced);
         more.Click += (_, _) => menu.Show(more, new Point(0, more.Height));
@@ -367,5 +367,12 @@ public class MainForm : Form
         };
     }
 
-    static bool SupportsDlss(Recipe r) => r.Profiles.Values.Any(profile => profile.ContainsKey("LEONIDA_UPSCALE"));
+    static GraphicsCapabilities GraphicsForBuild(Recipe r)
+    {
+        if (Runner.IsLeonida(r) || r.Source.Repo.Equals("tyr0nsur/Darner", StringComparison.OrdinalIgnoreCase))
+            return new(true, true, true, "La génération d’images nécessite une carte compatible ; DLSS Quality est activé si nécessaire.");
+        if (r.Launch.Contains("--console series-s", StringComparison.OrdinalIgnoreCase))
+            return new(true, false, false, "Cette build règle le DLSS et la génération d’images depuis son menu en jeu (F1).");
+        return new(false, false, false, "Cette build gère ses options graphiques dans son propre lanceur ou menu en jeu.");
+    }
 }

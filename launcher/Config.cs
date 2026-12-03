@@ -31,3 +31,5 @@ public class GraphicsOptions
     public string Dlss { get; set; } = "off";
     public int FrameGeneration { get; set; }
 }
+
+public record GraphicsCapabilities(bool Console, bool Dlss, bool FrameGeneration, string Help);

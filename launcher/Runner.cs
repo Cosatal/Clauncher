@@ -45,13 +45,21 @@ public static class Runner
         var (r, b) = (e.Recipe, e.Build);
         var dir = Installer.BuildDir(root, e);
         var env = Commands.Env(r, profile, gpuNames);
-        var cmd = graphics != null && IsLeonida(r)
-            ? LeonidaCommand(root, r.Id, gameDir, graphics, env)
-            : Commands.Expand(r.Launch, Path.Combine(dir, r.Get.Exe), gameDir, Environment.ProcessorCount, dir);
+        var cmd = Commands.Expand(r.Launch, Path.Combine(dir, r.Get.Exe), gameDir, Environment.ProcessorCount, dir);
+        if (graphics != null && IsLeonida(r)) cmd = LeonidaCommand(root, r.Id, gameDir, graphics, env);
+        else if (graphics != null && r.Source.Repo.Equals("tyr0nsur/Darner", StringComparison.OrdinalIgnoreCase))
+        {
+            cmd = cmd.Replace("--console series-s", "--console " + graphics.Console, StringComparison.OrdinalIgnoreCase);
+            env["DARNER_MENU_DLSS"] = graphics.FrameGeneration > 0 && graphics.Dlss == "off" ? "quality" : graphics.Dlss switch { "ultra" => "ultraperformance", var mode => mode };
+            env["DARNER_MENU_FRAMEGEN"] = graphics.FrameGeneration.ToString();
+            env["DARNER_MENU_CONSOLE"] = graphics.Console;
+        }
+        else if (graphics != null && r.Launch.Contains("--console series-s", StringComparison.OrdinalIgnoreCase))
+            cmd = cmd.Replace("--console series-s", "--console " + graphics.Console, StringComparison.OrdinalIgnoreCase);
         var path = NewLogPath(root, r.Id);
         var log = new StreamWriter(path) { AutoFlush = true };
         log.WriteLine($"Recette : {r.Id}\nCommit : {b.Commit}\nCommande : {cmd}\nProfil : {profile ?? r.Profiles.Keys.First()}");
-        if (graphics != null && IsLeonida(r))
+        if (graphics != null)
             log.WriteLine($"Graphismes : Series {(graphics.Console == "series-s" ? "S" : "X")}, DLSS {graphics.Dlss}, Frame Generation {(graphics.FrameGeneration == 0 ? "désactivée" : graphics.FrameGeneration + "x")}");
         log.WriteLine("Variables : " + string.Join(" ", env.Select(kv => $"{kv.Key}={kv.Value}")) + "\n");
         try
